@@ -384,7 +384,7 @@ body.tvd-on{overflow:hidden;}
 .tvd-ld-new .ago{color:#a5f3fc;font-weight:700;white-space:nowrap;flex-shrink:0;font-size:calc(var(--afs)*0.85);}
 .tvd-ag-row.past{opacity:.45;}
 .tvd-col{display:flex;flex-direction:column;gap:30px;min-height:0;}
-.tvd-kpis{display:grid;grid-template-columns:1.5fr 1.5fr repeat(4,minmax(0,1fr));gap:14px;}   /* 2026-12-01 사장님: 진행·제안을 맨 앞에 크게 — 진행·제안·긴급·검토·예정·기다림 6칸 */
+.tvd-kpis{display:grid;grid-template-columns:1.5fr 1.5fr repeat(5,minmax(0,1fr));gap:14px;}   /* 2026-12-01 사장님: 진행·제안을 맨 앞에 크게 — 진행·제안·긴급·검토·예정·기다림 6칸 */
 .tvd-kpi.big{border-width:3px;}.tvd-kpi.big .n{font-size:80px;}.tvd-kpi.big .l{font-size:32px;}
 /* 숫자 칸: 이름 위 · 숫자 아래 — 이름이 길거나 숫자가 두세 자리여도 옆 칸을 침범하지 않게 (2026-10-12) */
 .tvd-kpi{border-radius:30px;padding:12px 14px 10px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;overflow:hidden;}
@@ -400,6 +400,8 @@ body.tvd-on{overflow:hidden;}
 .tvd-due-red{font-size:40px;font-weight:900;color:#fff;background:#ff3b30;border-radius:18px;padding:8px 24px;box-shadow:0 10px 26px rgba(255,59,48,0.45);white-space:nowrap;}
 .tvd-list{position:relative;--tfs:36px;padding:18px 38px 22px;flex:1;min-height:0;overflow:hidden;column-fill:auto;}
 .tvd-list.cols2{column-count:2;column-gap:48px;column-rule:1px solid rgba(255,255,255,0.10);}
+/* 2026-12-01 사장님: 왼쪽 줄 = 진행·제안 / 오른쪽 줄 = 긴급·할 일·예정·검토·기다림 (늘 두 줄 고정) */
+.tvd-2col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 36px;align-items:start;}.tvd-2col>.c{min-width:0;}
 .tvd-list.cols2 .tvd-row{padding-left:0;}
 .tvd-grp{break-inside:avoid-column;}
 .tvd-grp-hd{display:flex;align-items:baseline;gap:18px;padding:calc(var(--tfs)*0.32) 0 6px;font-size:calc(var(--tfs)*0.92);font-weight:700;break-after:avoid;}
@@ -5222,6 +5224,7 @@ function todoBucket(t){
   if(TODO_CORE)return TODO_CORE.bucket(t,todoRules,Date.now());   // sg-todo와 똑같은 칸 — 체크·진행·기다림·예정·통화·제안·완료
   // ↓ 옛 규칙(core.js를 못 불러왔을 때만): 검토할 일은 검토 칸, 기다림·장기 대기는 기다림 칸
   if(t.status==='inbox')return {col:'check',check:'inbox',days:0,alert:false,tags:[],reason:'검토할 일'};
+  if(t.status==='task'&&todoStart(t)<=todoToday())return {col:'task',days:todoDaysFrom(todoStart(t),todoToday()),alert:!!(t.dueDate&&t.dueDate<todoToday()),tags:[],reason:'할 일'};   // 할 일(2026-12-01)
   if(t.status==='done'||t.status==='cancel')return {col:'done',days:0,alert:false,tags:[],reason:t.status==='cancel'?'취소':''};   // cancel = 할 일 프로그램의 「취소」
   const today=todoToday(),start=todoStart(t),tags=[];
   if(t.status==='hold'){   // ⏸ 장기 대기(2026-10-28 사장님) — 진행 업무에서 빼 둔 일. 빨간 표시 없이 대기 며칠째만 — sg-todo core.js와 같은 규칙
@@ -5287,12 +5290,12 @@ function todoSortTodo(a,b){return (a._start||'').localeCompare(b._start||'')||((
 function todoSortCall(a,b){return (a._start||'').localeCompare(b._start||'')||((a.callTime?0:1)-(b.callTime?0:1))||(a.callTime||'').localeCompare(b.callTime||'')||((a.no||0)-(b.no||0));}
 function todoSortIdea(a,b){return ((b.priority==='high')-(a.priority==='high'))||(a.dueDate||'9999').localeCompare(b.dueDate||'9999')||((b._days||0)-(a._days||0))||((a.no||0)-(b.no||0));}
 function todoGroups(){
-  const g={check:[],call:[],ing:[],wait:[],todo:[],idea:[],done:[],alert:0};
+  const g={check:[],call:[],ing:[],task:[],wait:[],todo:[],idea:[],done:[],alert:0};
   todos.filter(todoPassFilter).forEach(t=>{const b=todoBucket(t);if(!g[b.col])return;g[b.col].push(Object.assign({},t,{_reason:b.reason,_alert:b.alert,_days:b.days,_tags:b.tags,_start:todoStart(t),_check:b.check||'',_waitOn:b.waitOn||''}));});
   if(!todoFilter.category&&(!todoFilter.source||todoFilter.source==='lead'))
     todoLeadItems().filter(l=>!todoFilter.bizno||l.bizno===todoFilter.bizno).forEach(l=>g.ing.push(Object.assign(l,{_alert:true,_days:l.days})));
   g.call.sort(todoSortCall);g.ing.sort(todoSortIng);g.todo.sort(todoSortTodo);g.idea.sort(todoSortIdea);
-  g.check.sort(todoSortCheck);g.wait.sort(todoSortCheck);   // 기다림: ⏰ 확인할 날 → 2주 넘음 → 오래 기다린 순
+  g.check.sort(todoSortCheck);g.task.sort(todoSortIng);g.wait.sort(todoSortCheck);   // 기다림: ⏰ 확인할 날 → 2주 넘음 → 오래 기다린 순
   g.done.sort((a,b)=>(b.doneAt||b.updatedAt||0)-(a.doneAt||a.updatedAt||0));
   g.alert=g.ing.filter(t=>t._alert).length+g.todo.filter(t=>t._alert).length;
   return g;
@@ -5442,7 +5445,7 @@ function tvdOpenTodo(t){return t&&t.status!=='done'&&t.status!=='cancel';}
 
 // ── 할 일 묶기: 세 칸 규칙(todoBucket) — 진행 업무(긴급·빨간 표시 먼저) · 예정 업무(시작 가까운 순) ──
 function tvdTodoGroups(){
-  const g={check:[],ing:[],wait:[],todo:[],idea:[],urg:[],alert:0,doneToday:0};
+  const g={check:[],ing:[],task:[],wait:[],todo:[],idea:[],urg:[],alert:0,doneToday:0};
   const today=tvdTodayStr();
   todos.forEach(t=>{
     if(!tvdOpenTodo(t)){if(t.status==='done'&&t.doneAt){const d=new Date(t.doneAt);if(dateStr(d.getFullYear(),d.getMonth(),d.getDate())===today)g.doneToday++;}return;}
@@ -5450,15 +5453,16 @@ function tvdTodoGroups(){
     if(!g[b.col])return;
     const x=Object.assign({},t,{_reason:b.reason,_col:b.col,_alert:b.alert,_days:b.days,_tags:b.tags,_start:todoStart(t),_check:b.check||'',_waitOn:b.waitOn||''});
     g[b.col].push(x);   // 검토할 일 · 🟠 진행 · ⏳ 기다림 · 📅 예정 · 💡 제안 (2026-10-28 「누구 차례」)
-    if(t.priority==='high'&&(b.col==='ing'||b.col==='todo'))g.urg.push(x);
+    if(t.priority==='high'&&(b.col==='ing'||b.col==='task'||b.col==='todo'))g.urg.push(x);
     if(b.alert)g.alert++;
   });
-  g.check.sort(todoSortCheck);g.ing.sort(todoSortIng);g.wait.sort(todoSortCheck);g.todo.sort(todoSortTodo);g.idea.sort(todoSortIdea);
+  g.check.sort(todoSortCheck);g.ing.sort(todoSortIng);g.task.sort(todoSortIng);g.wait.sort(todoSortCheck);g.todo.sort(todoSortTodo);g.idea.sort(todoSortIdea);
   return g;
 }
 // 오른쪽 알약: 진행 업무 = 오늘 시작·+N일, 예정 업무 = -N일
 function tvdDueTxt(t){
   if(t._col==='idea')return '💡 제안';
+  if(t._col==='task')return t._days?t._days+'일째':'오늘';
   if(t._col==='check'||t._col==='wait')return todoWaitHead(t)+(t._check==='long'?' · 2주+':'');
   if(t._col==='todo')return todoDayTag('todo',t._days);
   return todoDayTag('ing',t._days);
@@ -5779,7 +5783,7 @@ function tvdStatsHtml(g){
 // ── 화면 전체 ──
 function tvdTodoHtml(g){
   // ★ 긴급 업무는 따로 칸으로 맨 위에 — 진행·예정 칸에서는 빼서 두 번 보이지 않게 (2026-10-12)
-  const ingRest=g.ing.filter(t=>t.priority!=='high'),todoRest=g.todo.filter(t=>t.priority!=='high');
+  const ingRest=g.ing.filter(t=>t.priority!=='high'),todoRest=g.todo.filter(t=>t.priority!=='high'),taskRest=g.task.filter(t=>t.priority!=='high');
   const kp=(lab,n,c,nc,extra)=>'<div class="tvd-glass tvd-kpi" style="'+(extra||'')+'"><div class="l"><span class="tvd-dot" style="background:'+c+';box-shadow:0 0 14px '+c+'"></span>'+lab+'</div><div class="n" style="color:'+nc+'">'+n+'</div></div>';
   const kpB=(lab,n,c,nc,extra)=>kp(lab,n,c,nc,extra).replace('tvd-kpi"','tvd-kpi big"');
   const chkN=g.wait.filter(todoChk).length;
@@ -5787,7 +5791,7 @@ function tvdTodoHtml(g){
     // 2026-12-01 사장님: 진행·제안이 가장 중요 → 맨 앞에 크게(.big). 기다림은 숫자만(확인할 날이 된 일이 있으면 「⏰N」)
     +kpB('🟠 진행',ingRest.length,'#ff922b','#ffc078','border-color:rgba(255,146,43,0.6)')+kpB('💡 제안',g.idea.length,'#38d9a9','#96f2d7','border-color:rgba(56,217,169,0.6)')
     +kp('★ 긴급',g.urg.length,'#ff3b30','#ffffff',g.urg.length?'background:linear-gradient(145deg,rgba(255,90,79,0.55),rgba(229,40,29,0.35));border-color:rgba(255,140,130,0.7);box-shadow:0 30px 60px rgba(0,0,0,0.45),0 0 80px rgba(255,59,48,0.35)':'')
-    +kp('검토',g.check.length,'#ffd43b',g.check.length?'#ffe066':'#c3cde0')+kp('예정',todoRest.length,'#4dabf7','#74c0fc')
+    +kp('할 일',taskRest.length,'#a9e34b','#d8f5a2')+kp('예정',todoRest.length,'#4dabf7','#74c0fc')+kp('검토',g.check.length,'#ffd43b',g.check.length?'#ffe066':'#c3cde0')
     +kp('⏳ 기다림'+(chkN?' <span style="color:#ffe066">⏰'+chkN+'</span>':''),g.wait.length,'#b197fc','#d0bfff')+'</div>';
   // 개수를 자르지 않는다 — 넘치면 tvdFitList()가 글자를 줄이고, 그래도 넘치면 2단으로 나눈다
   // 칸(대분류) → 업무 분야(중분류) 작은 제목 → 할 일
@@ -5803,12 +5807,14 @@ function tvdTodoHtml(g){
   };
   const urgList=g.urg.slice().sort((a,b)=>(a._col===b._col?0:a._col==='ing'?-1:1)||((b._alert?1:0)-(a._alert?1:0))||(a.dueDate||'9999').localeCompare(b.dueDate||'9999'));
   // 2026-12-01 사장님: 긴급 → 🟠 진행 → 💡 제안 → 검토할 일 → 📅 예정 → ⏳ 기다림(오늘 확인할 것만, 흐리게)
-  const list=grp('★ 긴급 업무',urgList,'#ff3b30','#ffb3ad',' tvd-urgblk',true)
-    +grp('🟠 진행',ingRest,'#ff922b','#ffc078')
-    +grp('💡 제안',g.idea,'#38d9a9','#96f2d7')
-    +grp('검토할 일',g.check,'#ffd43b','#ffe066','',false,TODO_CHECK_SUBS)
+  // 2026-12-01 사장님: 두 줄 — 왼쪽 = 🟠 진행 · 💡 제안 / 오른쪽 = ★ 긴급 → 할 일 → 📅 예정 → 검토할 일 → ⏳ 기다림(오늘 확인할 것만, 흐리게)
+  const left=grp('🟠 진행',ingRest,'#ff922b','#ffc078')+grp('💡 제안',g.idea,'#38d9a9','#96f2d7');
+  const right=grp('★ 긴급 업무',urgList,'#ff3b30','#ffb3ad',' tvd-urgblk',true)
+    +grp('할 일',taskRest,'#a9e34b','#d8f5a2')
     +grp('📅 예정',todoRest,'#4dabf7','#74c0fc')
+    +grp('검토할 일',g.check,'#ffd43b','#ffe066','',false,TODO_CHECK_SUBS)
     +grp('⏳ 기다림 — ⏰ 오늘 확인할 것 (전체 '+g.wait.length+'건)',g.wait.filter(todoChk),'#b197fc','#d0bfff',' tvd-idea',true);
+  const list=left||right?'<div class="tvd-2col"><div class="c">'+left+'</div><div class="c">'+right+'</div></div>':'';
   return '<div class="tvd-col">'+kpis+'<div class="tvd-glass tvd-list" id="tvd-list">'+(list||'<div class="tvd-empty">열린 할 일이 없습니다.</div>')+'</div></div>';
 }
 // 할 일 목록을 칸에 맞춘다: 글자 36→28px로 줄여 보고, 그래도 넘치면 2단으로 나눠 32→24px.
@@ -5818,10 +5824,8 @@ function tvdFitList(){
   const over=()=>el.scrollHeight>el.clientHeight+2||el.scrollWidth>el.clientWidth+2;
   const tryFit=(from,to)=>{for(let fs=from;fs>=to;fs-=2){el.style.setProperty('--tfs',fs+'px');if(!over())return true;}return false;};
   el.classList.remove('cols2');
-  // 2026-10-12 사장님: 한 단계씩 작게(세 번) — 한 단 32→26px, 두 단 28→22px (처음 44→34 · 40→28, 그다음 36→28 · 32→24)
-  if(tryFit(32,26))return;
-  el.classList.add('cols2');
-  if(tryFit(28,22))return;
+  // 2026-12-01: 늘 두 줄(왼쪽 진행·제안 / 오른쪽 긴급·할 일·예정…) — 넘치면 글자를 30→20px까지 줄인다
+  if(tryFit(30,20))return;
   const rows=[...el.querySelectorAll('.tvd-row')];const box=el.getBoundingClientRect();
   const hidden=rows.filter(r=>{const b=r.getBoundingClientRect();return b.bottom>box.bottom+1||b.right>box.right+1;}).length;
   if(hidden)el.insertAdjacentHTML('beforeend','<div class="tvd-more" style="position:absolute;right:40px;bottom:14px;background:rgba(10,16,32,0.9);border-radius:12px;padding:6px 16px">'+hidden+'건 더 있음 — 할 일 프로그램에서 전체 보기</div>');
@@ -6232,9 +6236,10 @@ function todoRowHtml(t){
   const id=escAttr(t.id);
   const b=todoBucket(t);
   const done=t.status==='done';
-  const whyColor=b.alert?'#B91C1C':b.col==='call'?'#0E7490':b.col==='todo'?'#1D4ED8':b.col==='idea'?'#0F766E':b.col==='done'?'#047857':b.col==='check'?'#A16207':b.col==='wait'?'#6D28D9':'#C2410C';
+  const whyColor=b.alert?'#B91C1C':b.col==='call'?'#0E7490':b.col==='todo'?'#1D4ED8':b.col==='idea'?'#0F766E':b.col==='done'?'#047857':b.col==='check'?'#A16207':b.col==='wait'?'#6D28D9':b.col==='task'?'#3F6212':'#C2410C';
   const why=b.col==='call'?'📞 '+(b.alert?'놓친 통화 · '+todoStart(t).slice(5).replace('-','/')+(t.callTime?' '+t.callTime:''):b.reason.split(' · ')[0]):b.col==='idea'?'💡 제안 · '+(b.days===0?'오늘 등록':'등록 '+b.days+'일 전'):b.col==='done'?(t.status==='cancel'?'취소':t.doneAt?new Date(t.doneAt).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})+' 완료':'완료')
     :b.col==='todo'?todoDayTag('todo',b.days)+' · '+todoStart(t).slice(5).replace('-','/')+' 시작'
+    :b.col==='task'?(b.days?b.days+'일째':'오늘')
     :b.col==='check'||b.col==='wait'?todoWaitHead({_check:b.check,_waitOn:b.waitOn,_days:b.days})+(b.check==='long'?' · 2주 넘음':''):todoDayTag('ing',b.days);
   const chips=(b.col==='done'?'':b.col==='call'?todoTagChips(t).replace(/<span[^>]*>놓친 통화<\/span>/,''):todoTagChips(t))
     +(todoSource(t)!=='manual'?'<span class="todo-chip">'+escAttr(TODO_SRC[todoSource(t)]||'')+'</span>':'');
@@ -6282,6 +6287,7 @@ function todoTodayHtml(g){
   return (g.check.length?todoSectionHtml('검토할 일','우리가 생각해 낸 일 · 두 대표가 같이 보고 할지 말지 정함','#854D0E','#FEF9C3',g.check,'','check'):'')
     +(g.call.length?todoSectionHtml('📞 통화','날짜·시각을 정한 약속 · 날짜 지나도 안 한 통화는 빨갛게','#155E75','#ECFEFF',g.call,''):'')
     +todoSectionHtml('🟠 진행 — 우리 차례','시작일이 온 일 · 며칠째인지 · 업무 분야별','#9A3412','#FFF7ED',g.ing,'진행 업무가 없습니다',true)
+    +(g.task.length?todoSectionHtml('할 일','알아보거나 짧게 끝낼 일','#3F6212','#F7FEE7',g.task,'',true):'')
     +(g.wait.length?todoSectionHtml('⏳ 기다림','업체·기관 차례 · 3일마다 체크 칸에 올라옴','#5B21B6','#F5F3FF',g.wait,'','wait'):'')
     +todoSectionHtml('📅 예정 — 날짜 차례','시작일이 아직 · 그날이 되면 진행으로','#1E40AF','#EFF6FF',g.todo,'없음',true)
     +(g.idea.length?todoSectionHtml('💡 제안','업체가 맡기기 전, 우리가 먼저 제안할 일','#0F766E','#F0FDFA',g.idea,'',true):'')
@@ -6293,7 +6299,7 @@ function todoCompanyHtml(g){
   const map=new Map();
   const add=(key,name,t,col)=>{if(!map.has(key))map.set(key,{key,name,items:[],miss:0,ing:0,idea:0,due:'',last:0});const r=map.get(key);r.items.push(t);if(t._alert)r.miss++;if(col==='ing')r.ing++;if(col==='idea'){r.idea++;return;}
     if(t.dueDate&&(!r.due||t.dueDate<r.due))r.due=t.dueDate;r.last=Math.max(r.last,todoTouched(t)||0);};
-  ['check','call','ing','wait','todo','idea'].forEach(col=>g[col].forEach(t=>{
+  ['check','call','ing','task','wait','todo','idea'].forEach(col=>g[col].forEach(t=>{
     if(t.lead)add(t.bizno,t.companyName,t,col);
     else if(t.bizno)add(t.bizno,t.companyName||t.bizno,t,col);
     else add('',' 기업 연결 없음',t,col);
@@ -6375,9 +6381,9 @@ function todoVoiceInput(){
 // 휴대폰 화면 (H)
 function todoMobileHtml(g){
   const b=todoBriefData(g);
-  const list=[].concat(g.check.map(t=>['check',t]),g.call.map(t=>['call',t]),g.ing.map(t=>['ing',t]),g.wait.map(t=>['wait',t]),g.todo.map(t=>['todo',t]),g.idea.map(t=>['idea',t]));
+  const list=[].concat(g.check.map(t=>['check',t]),g.call.map(t=>['call',t]),g.ing.map(t=>['ing',t]),g.task.map(t=>['task',t]),g.wait.map(t=>['wait',t]),g.todo.map(t=>['todo',t]),g.idea.map(t=>['idea',t]));
   let last='';
-  const head={check:['검토할 일','#854D0E'],call:['📞 통화','#155E75'],ing:['🟠 진행 — 우리 차례','#9A3412'],wait:['⏳ 기다림','#5B21B6'],todo:['📅 예정','#1E40AF'],idea:['💡 제안','#0F766E']};
+  const head={check:['검토할 일','#854D0E'],call:['📞 통화','#155E75'],ing:['🟠 진행 — 우리 차례','#9A3412'],task:['할 일','#3F6212'],wait:['⏳ 기다림','#5B21B6'],todo:['📅 예정','#1E40AF'],idea:['💡 제안','#0F766E']};
   return '<div class="tdl-m-stats">'
       +'<div style="background:#FEF9C3"><span>검토할 일</span><b style="color:#854D0E">'+g.check.length+'</b></div>'
       +'<div style="background:#FFF7ED"><span>우리 차례</span><b style="color:#C2410C">'+g.ing.length+'</b></div>'
@@ -6402,7 +6408,7 @@ function renderTodo(sfx){
   const grid=document.getElementById('todo-grid'+s);if(!grid)return;
   const g=todoGroups();
   const cnt=document.getElementById('ov-todo-cnt');
-  if(cnt)cnt.textContent=(g.check.length?'검토 '+g.check.length+' · ':'')+(g.wait.some(todoChk)?'⏰ 확인 '+g.wait.filter(todoChk).length+' · ':'')+(g.call.length?'📞 '+g.call.length+' · ':'')+'진행 '+g.ing.length+' · 기다림 '+g.wait.length+' · 예정 '+g.todo.length+(g.idea.length?' · 제안 '+g.idea.length:'')+(g.alert?' · 빨간 표시 '+g.alert:'');
+  if(cnt)cnt.textContent=(g.check.length?'검토 '+g.check.length+' · ':'')+(g.wait.some(todoChk)?'⏰ 확인 '+g.wait.filter(todoChk).length+' · ':'')+(g.call.length?'📞 '+g.call.length+' · ':'')+'진행 '+g.ing.length+(g.task.length?' · 할 일 '+g.task.length:'')+' · 기다림 '+g.wait.length+' · 예정 '+g.todo.length+(g.idea.length?' · 제안 '+g.idea.length:'')+(g.alert?' · 빨간 표시 '+g.alert:'');
   if(!sfx){
     // 대시보드: 할 일 화면과 같은 모양 — 접힌 브리핑 + 진행 업무 상위 6줄 + 곧 시작할 업무 3줄
     grid.className=TODO_READONLY?'todo-ro':'';
@@ -6412,8 +6418,9 @@ function renderTodo(sfx){
       +(g.wait.some(todoChk)?todoSectionHtml('⏰ 오늘 확인할 것','기다림 중 — 기다린 지 3일 · 2주 넘음 · 회신·결과 왔나요?','#854D0E','#FEF9C3',g.wait.filter(todoChk),''):'')
       +(callNow.length?todoSectionHtml('📞 오늘 통화','놓친 통화 포함','#155E75','#ECFEFF',callNow,''):'')
       +todoSectionHtml('🟠 진행 — 우리 차례','긴급(★)·빨간 표시 먼저','#9A3412','#FFF7ED',g.ing.slice(0,6),'진행 업무가 없습니다')
+      +(g.task.length?todoSectionHtml('할 일','알아보거나 짧게 끝낼 일','#3F6212','#F7FEE7',g.task.slice(0,6),''):'')
       +(g.todo.length?todoSectionHtml('예정 업무','곧 시작하는 순','#1E40AF','#EFF6FF',g.todo.slice(0,3),''):'')
-      +'<button class="tdl-fold" onclick="navTo(\'todo\')">할 일 전체 보기 (진행 '+g.ing.length+' · ⏳ 기다림 '+g.wait.length+' · 예정 '+g.todo.length+' · 💡 제안 '+g.idea.length+') →</button>';
+      +'<button class="tdl-fold" onclick="navTo(\'todo\')">할 일 전체 보기 (진행 '+g.ing.length+' · 할 일 '+g.task.length+' · ⏳ 기다림 '+g.wait.length+' · 예정 '+g.todo.length+' · 💡 제안 '+g.idea.length+') →</button>';
     return;
   }
   grid.className=TODO_READONLY?'todo-ro':'';
