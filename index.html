@@ -5224,7 +5224,7 @@ function todoBucket(t){
   if(TODO_CORE)return TODO_CORE.bucket(t,todoRules,Date.now());   // sg-todo와 똑같은 칸 — 체크·진행·기다림·예정·통화·제안·완료
   // ↓ 옛 규칙(core.js를 못 불러왔을 때만): 검토할 일은 검토 칸, 기다림·장기 대기는 기다림 칸
   if(t.status==='inbox')return {col:'check',check:'inbox',days:0,alert:false,tags:[],reason:'검토할 일'};
-  if(t.status==='task'&&todoStart(t)<=todoToday())return {col:'task',days:todoDaysFrom(todoStart(t),todoToday()),alert:!!(t.dueDate&&t.dueDate<todoToday()),tags:[],reason:'할 일'};   // 할 일(2026-12-01)
+  if(t.status==='task')return {col:'task',days:Math.max(0,todoDaysFrom(todoStart(t),todoToday())),alert:!!(t.dueDate&&t.dueDate<todoToday()),tags:[],reason:'할 일'};   // 할 일 — 시작일이 앞날이어도 바로 할 일 칸(2026-12-01)   // 할 일(2026-12-01)
   if(t.status==='done'||t.status==='cancel')return {col:'done',days:0,alert:false,tags:[],reason:t.status==='cancel'?'취소':''};   // cancel = 할 일 프로그램의 「취소」
   const today=todoToday(),start=todoStart(t),tags=[];
   if(t.status==='hold'){   // ⏸ 장기 대기(2026-10-28 사장님) — 진행 업무에서 빼 둔 일. 빨간 표시 없이 대기 며칠째만 — sg-todo core.js와 같은 규칙
@@ -5462,7 +5462,7 @@ function tvdTodoGroups(){
 // 오른쪽 알약: 진행 업무 = 오늘 시작·+N일, 예정 업무 = -N일
 function tvdDueTxt(t){
   if(t._col==='idea')return '💡 제안';
-  if(t._col==='task')return t._days?t._days+'일째':'오늘';
+  if(t._col==='task')return String(t._reason||'').split(' · ')[0]||'오늘';   // 오늘 · N일째 · 내일부터 · 12/05부터
   if(t._col==='check'||t._col==='wait')return todoWaitHead(t)+(t._check==='long'?' · 2주+':'');
   if(t._col==='todo')return todoDayTag('todo',t._days);
   return todoDayTag('ing',t._days);
@@ -6239,7 +6239,7 @@ function todoRowHtml(t){
   const whyColor=b.alert?'#B91C1C':b.col==='call'?'#0E7490':b.col==='todo'?'#1D4ED8':b.col==='idea'?'#0F766E':b.col==='done'?'#047857':b.col==='check'?'#A16207':b.col==='wait'?'#6D28D9':b.col==='task'?'#3F6212':'#C2410C';
   const why=b.col==='call'?'📞 '+(b.alert?'놓친 통화 · '+todoStart(t).slice(5).replace('-','/')+(t.callTime?' '+t.callTime:''):b.reason.split(' · ')[0]):b.col==='idea'?'💡 제안 · '+(b.days===0?'오늘 등록':'등록 '+b.days+'일 전'):b.col==='done'?(t.status==='cancel'?'취소':t.doneAt?new Date(t.doneAt).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})+' 완료':'완료')
     :b.col==='todo'?todoDayTag('todo',b.days)+' · '+todoStart(t).slice(5).replace('-','/')+' 시작'
-    :b.col==='task'?(b.days?b.days+'일째':'오늘')
+    :b.col==='task'?(String(b.reason||'').split(' · ')[0]||'오늘')
     :b.col==='check'||b.col==='wait'?todoWaitHead({_check:b.check,_waitOn:b.waitOn,_days:b.days})+(b.check==='long'?' · 2주 넘음':''):todoDayTag('ing',b.days);
   const chips=(b.col==='done'?'':b.col==='call'?todoTagChips(t).replace(/<span[^>]*>놓친 통화<\/span>/,''):todoTagChips(t))
     +(todoSource(t)!=='manual'?'<span class="todo-chip">'+escAttr(TODO_SRC[todoSource(t)]||'')+'</span>':'');
