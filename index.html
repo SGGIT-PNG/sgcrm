@@ -10112,6 +10112,8 @@ async function saveDriveKeyAndLoad(){
   driveFolders=null;
   await loadDriveFolders();
 }
+let driveShowClosed=false;
+function toggleDriveClosed(){driveShowClosed=!driveShowClosed;renderDriveImport();}
 async function loadDriveFolders(){
   if(driveLoading)return;
   driveLoading=true;
@@ -10142,12 +10144,18 @@ function renderDriveImport(){
   if(sidoSel&&sidoSel.options.length<=1){
     [...new Set(driveFolders.map(f=>f.sido))].sort((a,b)=>parseInt(a)-parseInt(b)).forEach(s=>{const o=document.createElement('option');o.value=s;o.textContent=s;sidoSel.appendChild(o);});
   }
-  const rows=driveFolders.map(f=>Object.assign({},f,{m:matchDriveFolder(f)}))
+  // 폐업 표시 폴더(미등록·이름 일치)는 기본으로 숨긴다 — 등록할 일이 없는데 목록 맨 위를 차지했다(2026-12-02 사장님).
+  //   CRM에 이미 연결된 폐업 폴더는 그대로 보인다(기업이 있다). 「폐업 폴더 보기」로 다시 펼친다
+  const isClosedNew=f=>matchDriveFolder(f).state!=='linked'&&(f.parsed||parseDriveFolderName(f.name)).closed;
+  const closedNew=driveFolders.filter(isClosedNew);
+  if(!driveShowClosed)closedNew.forEach(f=>driveSel.delete(f.id));
+  const rows=driveFolders.filter(f=>driveShowClosed||!isClosedNew(f)).map(f=>Object.assign({},f,{m:matchDriveFolder(f)}))
     .filter(f=>(!q||normCompName(f.name).includes(q))&&(!sido||f.sido===sido)&&(!stf||f.m.state===stf))
     .sort((a,b)=>({none:0,same:1,linked:2}[a.m.state]-{none:0,same:1,linked:2}[b.m.state])||(b.updated||'').localeCompare(a.updated||''));
-  const cnt={none:0,same:0,linked:0};driveFolders.forEach(f=>cnt[matchDriveFolder(f).state]++);
+  const cnt={none:0,same:0,linked:0};driveFolders.filter(f=>!isClosedNew(f)).forEach(f=>cnt[matchDriveFolder(f).state]++);
   const sumEl=document.getElementById('drive-summary');
-  if(sumEl)sumEl.innerHTML='미등록 <b>'+cnt.none+'</b> · 이름 일치(연결 전) <b>'+cnt.same+'</b> · 연결됨 <b>'+cnt.linked+'</b>';
+  if(sumEl)sumEl.innerHTML='미등록 <b>'+cnt.none+'</b> · 이름 일치(연결 전) <b>'+cnt.same+'</b> · 연결됨 <b>'+cnt.linked+'</b>'
+    +(closedNew.length?' · <span style="color:var(--text4)">폐업 표시 '+closedNew.length+'곳 '+(driveShowClosed?'보는 중':'숨김')+'</span> <button class="btn btn-ghost btn-sm" style="padding:1px 8px;font-size:12px" onclick="toggleDriveClosed()">'+(driveShowClosed?'다시 숨기기':'폐업 폴더 보기')+'</button>':'');
   const wrong=companies.filter(c=>c.driveFolderId&&driveInternalIds.has(c.driveFolderId));
   if(sumEl&&wrong.length)sumEl.innerHTML+='<div style="margin-top:6px;padding:6px 10px;background:#FEF2F2;border:1px solid #FECACA;border-radius:6px;color:#991B1B">⚠️ 사내 폴더(0.(주)SG솔루션 아래)가 기업으로 등록된 곳 <b>'+wrong.length+'</b>곳: '
     +escAttr(wrong.slice(0,8).map(c=>c.name||c._id).join(', '))+(wrong.length>8?' 외':'')
@@ -13309,7 +13317,7 @@ onAuthStateChanged(auth,(u)=>{
 
 
 // ── GLOBAL EXPORTS ──
-Object.assign(window,{openTvdScreen,openIsoOne,toggleSidebar,
+Object.assign(window,{toggleDriveClosed,openTvdScreen,openIsoOne,toggleSidebar,
   crmSignIn,crmSignOut,todoGoApp,todoGoRef,
   copyDriveScript,renderCertLinked,tvToggleMask,tvSetZoom,tvExit,tvdExit,tvdCheckDeploy,tvdBriefToggle,
   navTo,manualSave,closeModal,
